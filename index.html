@@ -38,6 +38,9 @@
       -ms-overflow-style: none;
       scrollbar-width: none;
     }
+    #crop-canvas {
+      touch-action: none;
+    }
   </style>
 </head>
 <body class="antialiased selection:bg-blue-100 selection:text-blue-900">
@@ -49,7 +52,7 @@
       </div>
       <div>
         <h1 class="text-base font-bold text-slate-900 leading-tight">English Writing Lab</h1>
-        <p class="text-[11px] text-slate-500">學測英文作文 • 句型搭配詞分析 + 拍照 OCR</p>
+        <p class="text-[11px] text-slate-500">學測英文作文 • 框選 OCR + 句型搭配詞分析</p>
       </div>
     </div>
     <button onclick="switchTab('settings')" class="touch-btn px-3 py-1.5 rounded-full bg-blue-50 text-blue-700 text-xs font-semibold flex items-center gap-1.5 active:scale-95 transition">
@@ -69,7 +72,7 @@
             <h2 class="text-2xl font-bold mt-0.5"><span id="stat-total">0</span> 個精選素材</h2>
           </div>
           <span class="px-2.5 py-1 rounded-lg bg-white/15 text-xs font-medium backdrop-blur-sm">
-            Phase 3 分析引擎
+            克漏字/文意選填適配
           </span>
         </div>
 
@@ -92,11 +95,11 @@
       <div class="grid grid-cols-2 gap-3">
         <button onclick="switchTab('input')" class="touch-btn bg-white border border-slate-200 rounded-2xl p-4 text-left shadow-sm active:bg-blue-50 transition flex flex-col justify-between">
           <div class="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-xl mb-2">
-            🧠
+            ✂️
           </div>
           <div>
-            <div class="font-bold text-slate-900 text-sm">掃描與句型分析</div>
-            <div class="text-xs text-slate-500 mt-0.5">自動抓出句型與搭配詞</div>
+            <div class="font-bold text-slate-900 text-sm">框選掃描與分析</div>
+            <div class="text-xs text-slate-500 mt-0.5">避開劃記/空格抓句型</div>
           </div>
         </button>
 
@@ -128,26 +131,25 @@
       </div>
     </section>
 
-    <!-- ==================== 2. 題本掃描 + 句型與搭配詞深度分析 ==================== -->
+    <!-- ==================== 2. 題本框選掃描 + 句型與搭配詞分析 ==================== -->
     <section id="tab-input" class="tab-panel hidden space-y-4">
       <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-3.5">
         <div class="flex items-center justify-between">
-          <h2 class="font-bold text-slate-900 text-base">📷 題本輸入與 AI 句型分析</h2>
-          <span class="text-[11px] px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 font-semibold">離線即時解析</span>
+          <h2 class="font-bold text-slate-900 text-base">✂️ 題本框選掃描與分析</h2>
+          <span class="text-[11px] px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 font-semibold">克漏字/手寫降噪</span>
         </div>
 
-        <!-- 拍照 / 相簿 / PDF 按鈕 -->
         <div class="grid grid-cols-3 gap-2">
           <label class="touch-btn cursor-pointer bg-blue-600 hover:bg-blue-700 active:scale-[0.98] text-white rounded-xl p-2.5 flex flex-col items-center justify-center text-center shadow-sm transition">
             <span class="text-lg">📸</span>
             <span class="text-xs font-bold mt-1">相機拍照</span>
-            <input type="file" id="ocr-camera-input" accept="image/*" capture="environment" class="hidden" onchange="handleImageUpload(event)" />
+            <input type="file" id="ocr-camera-input" accept="image/*" capture="environment" class="hidden" onchange="handleImageLoadForCrop(event)" />
           </label>
 
           <label class="touch-btn cursor-pointer bg-blue-50 hover:bg-blue-100 active:scale-[0.98] text-blue-700 border border-blue-200 rounded-xl p-2.5 flex flex-col items-center justify-center text-center transition">
             <span class="text-lg">🖼️</span>
             <span class="text-xs font-bold mt-1">照片圖庫</span>
-            <input type="file" id="ocr-gallery-input" accept="image/*" class="hidden" onchange="handleImageUpload(event)" />
+            <input type="file" id="ocr-gallery-input" accept="image/*" class="hidden" onchange="handleImageLoadForCrop(event)" />
           </label>
 
           <label class="touch-btn cursor-pointer bg-slate-50 hover:bg-slate-100 active:scale-[0.98] text-slate-700 border border-slate-200 rounded-xl p-2.5 flex flex-col items-center justify-center text-center transition">
@@ -155,6 +157,28 @@
             <span class="text-xs font-bold mt-1">上傳 PDF</span>
             <input type="file" id="pdf-file-input" accept="application/pdf" class="hidden" onchange="handlePdfUpload(event)" />
           </label>
+        </div>
+
+        <!-- 手指框選裁切區 -->
+        <div id="crop-editor-box" class="hidden bg-slate-900 rounded-2xl p-3 space-y-2.5 text-white">
+          <div class="flex items-center justify-between text-xs">
+            <span class="font-bold text-blue-300">✂️ 用手指拖曳框選「要辨識的英文段落」</span>
+            <button onclick="resetCropRect()" class="text-[11px] px-2 py-0.5 rounded bg-white/15 text-white">重設全區</button>
+          </div>
+          <p class="text-[11px] text-slate-300 leading-relaxed">
+            可避開旁邊中文詳解、題號欄或塗改很亂的地方。框好後按下方「辨識框選區域」。
+          </p>
+          <div class="w-full overflow-hidden rounded-xl bg-black flex justify-center">
+            <canvas id="crop-canvas" class="max-w-full rounded-xl"></canvas>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <button onclick="cancelCropEditor()" class="touch-btn bg-white/15 text-white text-xs font-bold rounded-xl py-2">
+              取消
+            </button>
+            <button onclick="confirmCropAndOCR()" class="touch-btn bg-blue-500 hover:bg-blue-400 text-white text-xs font-bold rounded-xl py-2 shadow">
+              🔍 辨識框選區域
+            </button>
+          </div>
         </div>
 
         <!-- OCR 進度列 -->
@@ -168,10 +192,10 @@
           </div>
           <div id="ocr-preview-wrapper" class="hidden pt-1">
             <div class="flex items-center justify-between mb-1">
-              <span class="text-[11px] text-slate-500">原始圖片對照</span>
+              <span class="text-[11px] text-slate-500">裁切辨識區域對照</span>
               <button onclick="togglePreviewImage()" id="toggle-preview-btn" class="text-[11px] text-blue-600 font-semibold">隱藏圖片</button>
             </div>
-            <img id="ocr-preview-img" src="" alt="掃描預覽" class="w-full max-h-48 object-contain rounded-lg border border-slate-200 bg-white" />
+            <img id="ocr-preview-img" src="" alt="掃描預覽" class="w-full max-h-44 object-contain rounded-lg border border-slate-200 bg-white" />
           </div>
         </div>
 
@@ -191,43 +215,42 @@
           </button>
         </div>
 
-        <!-- 出處與主題選擇 -->
+        <!-- 題本出處 -->
         <div class="grid grid-cols-3 gap-2">
-          <input id="src-book" type="text" placeholder="題本名稱 (如: 妙妙卷)" class="col-span-2 touch-btn px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-blue-500" />
-          <input id="src-page" type="text" placeholder="頁碼 (P.12)" class="touch-btn px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-blue-500" />
+          <input id="src-book" type="text" placeholder="題本名稱 (如: 學測克漏字)" class="col-span-2 touch-btn px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-blue-500" />
+          <input id="src-page" type="text" placeholder="頁碼 (P.18)" class="touch-btn px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-blue-500" />
         </div>
 
-        <!-- 英文輸入區 -->
+        <!-- 英文輸入與清洗工具列 -->
         <div>
-          <div class="flex items-center justify-between mb-1.5">
-            <label class="text-xs font-semibold text-slate-700">英文範文 / 題本段落：</label>
-            <div class="flex items-center gap-2">
-              <button onclick="insertDemoParagraph()" class="text-[11px] px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 font-semibold border border-indigo-200">測試範例段落</button>
-              <button onclick="cleanOcrLineBreaks()" class="text-[11px] px-2 py-0.5 rounded bg-blue-50 text-blue-700 font-semibold border border-blue-200">✨ 合併斷行</button>
+          <div class="flex items-center justify-between mb-1.5 flex-wrap gap-1">
+            <label class="text-xs font-semibold text-slate-700">英文內容（自動濾除選項代號/空格雜訊）：</label>
+            <div class="flex items-center gap-1.5">
+              <button onclick="insertClozeDemoParagraph()" class="text-[11px] px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 font-semibold border border-indigo-200">克漏字範例</button>
+              <button onclick="cleanClozeAndOcrNoise()" class="text-[11px] px-2 py-0.5 rounded bg-blue-50 text-blue-700 font-semibold border border-blue-200">🧹 清洗空格/斷行</button>
               <button onclick="clearInputText()" class="text-[11px] text-slate-400 hover:text-slate-600">清空</button>
             </div>
           </div>
-          <textarea id="raw-english-text" rows="5" placeholder="拍照掃描或貼上英文段落後，點擊下方綠色按鈕，系統會自動抓出高分句型、常用搭配詞與進階單字..." class="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl text-sm leading-relaxed focus:outline-none focus:border-blue-500"></textarea>
+          <textarea id="raw-english-text" rows="5" placeholder="拍照框選或貼上克漏字、文意選填、篇章結構段落後，系統會自動清洗空格/作答痕跡並分析句型與搭配詞..." class="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl text-sm leading-relaxed focus:outline-none focus:border-blue-500"></textarea>
         </div>
 
         <button onclick="analyzeEnglishPassage()" class="w-full touch-btn bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 active:scale-[0.99] text-white font-bold rounded-xl py-3.5 text-sm shadow-md shadow-blue-600/20 transition">
-          🧠 自動分析「高分句型、常用搭配詞與進階單字」
+          🧠 清洗雜訊並分析「高分句型、常用搭配詞與進階單字」
         </button>
       </div>
 
       <!-- ==================== 分析結果報告區 ==================== -->
       <div id="analysis-results-wrapper" class="hidden space-y-4">
-        <div class="bg-blue-50/80 border border-blue-200 rounded-2xl p-3.5 flex items-center justify-between">
+        <div class="bg-blue-50/80 border border-blue-200 rounded-2xl p-3.5 flex items-center justify-between gap-2">
           <div>
-            <h3 class="font-bold text-blue-950 text-sm">✨ 段落分析完成</h3>
+            <h3 class="font-bold text-blue-950 text-sm">✨ 句型與搭配詞分析報告</h3>
             <p id="analysis-summary-text" class="text-xs text-blue-700 mt-0.5"></p>
           </div>
-          <button onclick="saveAllAnalyzedItems()" class="touch-btn px-3 py-2 bg-emerald-600 text-white text-xs font-bold rounded-xl shadow-sm active:scale-95">
+          <button onclick="saveAllAnalyzedItems()" class="shrink-0 touch-btn px-3 py-2 bg-emerald-600 text-white text-xs font-bold rounded-xl shadow-sm active:scale-95">
             全部加入素材庫
           </button>
         </div>
 
-        <!-- 1. 偵測到的高分句型 -->
         <div id="detected-patterns-section" class="space-y-2.5">
           <h4 class="font-bold text-slate-900 text-sm px-1 flex items-center gap-1.5">
             <span>📐 偵測到的學測高分句型</span>
@@ -236,7 +259,6 @@
           <div id="detected-patterns-list" class="space-y-3"></div>
         </div>
 
-        <!-- 2. 偵測到的常用搭配詞與進階詞彙 -->
         <div id="detected-collocations-section" class="space-y-2.5">
           <h4 class="font-bold text-slate-900 text-sm px-1 flex items-center gap-1.5">
             <span>🔗 常用搭配詞 & 進階替換詞彙</span>
@@ -245,9 +267,8 @@
           <div id="detected-collocations-list" class="space-y-3"></div>
         </div>
 
-        <!-- 3. 逐句結構檢視 -->
         <div class="space-y-2.5">
-          <h4 class="font-bold text-slate-900 text-sm px-1">📄 原文逐句標註對照</h4>
+          <h4 class="font-bold text-slate-900 text-sm px-1">📄 完整句結構檢視（已跳過殘缺挖空片段）</h4>
           <div id="extracted-sentences-list" class="space-y-2.5"></div>
         </div>
       </div>
@@ -281,17 +302,17 @@
 
         <div>
           <label class="block text-[11px] font-semibold text-slate-500 mb-1">英文句型 / 搭配詞 / 單字 *</label>
-          <input id="item-en" type="text" placeholder="例如: play a crucial role in + N/V-ing" class="w-full touch-btn px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium" />
+          <input id="item-en" type="text" placeholder="例如: reap the rewards of + N" class="w-full touch-btn px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium" />
         </div>
 
         <div>
           <label class="block text-[11px] font-semibold text-slate-500 mb-1">中文意思與文法結構 *</label>
-          <input id="item-zh" type="text" placeholder="例如: 在……中扮演關鍵角色（in 為介系詞，後接動名詞）" class="w-full touch-btn px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm" />
+          <input id="item-zh" type="text" placeholder="例如: 收穫……的回報／好處" class="w-full touch-btn px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm" />
         </div>
 
         <div>
           <label class="block text-[11px] font-semibold text-slate-500 mb-1">同義替換 / 常見錯誤 / 適用情境</label>
-          <input id="item-notes" type="text" placeholder="例如: crucial 可替換為 vital / indispensable" class="w-full touch-btn px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm" />
+          <input id="item-notes" type="text" placeholder="例如: 常用於成功或努力後獲得成果的論述" class="w-full touch-btn px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm" />
         </div>
 
         <div>
@@ -388,7 +409,7 @@
       </div>
     </section>
 
-    <!-- ==================== 5. 備份與本機 AI 引擎設定 ==================== -->
+    <!-- ==================== 5. 備份與引擎說明 ==================== -->
     <section id="tab-settings" class="tab-panel hidden space-y-4">
       <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-3">
         <h2 class="font-bold text-slate-900 text-base">💾 資料備份與還原（防 Safari 清除）</h2>
@@ -406,16 +427,13 @@
         </div>
       </div>
 
-      <!-- 本機 AI 模型相容性與按需載入說明 -->
       <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-3">
-        <div class="flex items-center justify-between">
-          <h3 class="font-bold text-slate-900 text-sm">🤖 iPhone 本機 AI 分析引擎說明</h3>
-          <span class="px-2 py-0.5 rounded bg-blue-50 text-blue-700 text-[11px] font-semibold">零 API 費用</span>
-        </div>
-        <div class="text-xs text-slate-600 space-y-2 leading-relaxed">
-          <p><strong>1. 內建規則語法與搭配詞知識庫（目前預設啟用）：</strong>針對台灣學測高頻句型（假設語氣、強調句、分詞構句、讓步轉折、因果論述）與學術搭配詞進行毫秒級離線分析，不佔用 iPhone 記憶體、不耗電、無需等待下載。</p>
-          <p><strong>2. 瀏覽器 LLM 限制說明（iPhone Safari）：</strong>大型生成式模型（如 WebLLM）需佔用 1.5GB 以上 RAM，容易觸發 iOS Safari 分頁記憶體上限重整（Jetsam 機制），因此預設不自動載入大型模型以確保網站穩定不閃退。</p>
-        </div>
+        <h3 class="font-bold text-slate-900 text-sm">🛠️ 克漏字 / 文意選填 / 篇章結構適配說明</h3>
+        <ul class="text-xs text-slate-600 space-y-2 leading-relaxed">
+          <li><strong>1. 手指框選：</strong>拍照後先框出純英文段落，跳過題號、選項列表與中文詳解。</li>
+          <li><strong>2. 空格與手寫筆畫清洗：</strong>自動清除 <code>____</code>、題號（如 <code>16.</code>）、孤立選項字母（如 <code>(A)</code>、<code>B</code>）及 OCR 亂碼符號。</li>
+          <li><strong>3. 完整句優先原則：</strong>含挖空底線的殘缺句不會被誤當成完整句型推薦，系統會優先抓出語意完整的句型與高頻搭配詞。</li>
+        </ul>
       </div>
     </section>
 
@@ -428,8 +446,8 @@
         <span class="text-[10px] font-bold mt-0.5">首頁</span>
       </button>
       <button onclick="switchTab('input')" data-nav="input" class="nav-btn flex flex-col items-center justify-center text-slate-400">
-        <span class="text-lg">🧠</span>
-        <span class="text-[10px] font-semibold mt-0.5">掃描分析</span>
+        <span class="text-lg">✂️</span>
+        <span class="text-[10px] font-semibold mt-0.5">框選分析</span>
       </button>
       <button onclick="switchTab('library')" data-nav="library" class="nav-btn flex flex-col items-center justify-center text-slate-400">
         <span class="text-lg">📚</span>
@@ -454,141 +472,255 @@
       pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
     }
 
-    // ==================== 學測英文作文：句型與搭配詞深度分析引擎 ====================
+    // ==================== 擴充版：學測句型庫（35 條） ====================
     const PATTERN_RULES = [
       {
-        regex: /\bit\s+is\s+(imperative|essential|crucial|vital|necessary|high\s+time)\s+that\b/i,
-        title: 'It is imperative / crucial / high time that + S + (should) V',
-        zh: '……是當務之急 / 極為重要的 / 該是……的時候了',
-        structure: '虛主詞 It + is + 重要性形容詞 + that 子句（動詞用原形或過去式假設）',
-        usage: '適合放在學測作文第二段「提出解決方案」或結論段「呼籲行動」。',
-        mistake: 'that 後方的動詞不可加 -s（例如不可寫 students cultivates，須用原形 cultivate）。',
+        regex: /\bthe\s+(more|less|better|worse|greater|higher|lower|quicker|faster|harder|earlier|later|\w+er)\b[\s\S]{1,75}\bthe\s+(more|less|better|worse|greater|higher|lower|quicker|faster|harder|earlier|later|\w+er)\b/i,
+        title: 'The + 比較級 + S + V, the + 比較級 + S + V',
+        zh: '越……，就越……（雙重比較級比例句型）',
+        structure: '前後兩組子句開頭皆用「The + 比較級」，可省略重複的 be 動詞或主詞',
+        usage: '用來表達投入程度與結果成正比，或時間/努力與成效的連動關係。',
+        mistake: '兩個比較級前面都必須加 The；形容詞比較級不可漏掉 -er 或 more。',
         topic: '通用論述',
-        synonyms: 'It is of utmost importance that... / We cannot emphasize too much the importance of...'
+        synonyms: 'As S + V + 比較級, S + V + 比較級'
       },
       {
-        regex: /\bwith\s+the\s+(rapid\s+)?(advancement|development|rise|popularity|advent|proliferation)\s+of\b/i,
+        regex: /\b[a-z]+(ed|ing|ful|less|ous|ive|al)?\s+as\s+(it|he|she|they|this)\s+(might|may|could|seems?|is|was)\b/i,
+        title: 'Adj. / V-ing / V-pp + as + S + V (may / might)',
+        zh: '雖然……，但……（倒裝讓步句型，語氣比 Although 更精煉）',
+        structure: '將作表語的形容詞或分詞移到句首 + as + 主詞 + 動詞',
+        usage: '學測作文高分亮點句，先承認某個缺點或困難，再轉折提出核心論點。',
+        mistake: '句首若是單數可數名詞，通常省略冠詞（如 Child as he was, ...）。',
+        topic: '通用論述',
+        synonyms: 'Although / Even though + S + V, ...'
+      },
+      {
+        regex: /\bit\s+is\s+(imperative|essential|crucial|vital|necessary|high\s+time)\s+that\b/i,
+        title: 'It is imperative / crucial / vital that + S + (should) V',
+        zh: '……是當務之急 / 極為重要的',
+        structure: '虛主詞 It + be + 重要性形容詞 + that 子句（動詞用原形）',
+        usage: '適合放在第二段提出對策，或結論段提出行動呼籲。',
+        mistake: 'that 後方動詞用原形（或 should + 原形），不隨主詞單複數加 -s。',
+        topic: '通用論述',
+        synonyms: 'We cannot emphasize too much the importance of + N/V-ing'
+      },
+      {
+        regex: /\bwith\s+the\s+(rapid\s+)?(advancement|development|rise|popularity|advent|proliferation|emergence)\s+of\b/i,
         title: 'With the rapid advancement / advent of + N, S + V...',
-        zh: '隨著……的快速發展 / 來臨，……',
-        structure: '介系詞片語 With the + 抽象名詞 + of + 主題名詞，引導時代背景',
-        usage: '學測作文第一段破題神句，用來帶出科技、AI、社群媒體或環境變遷的背景。',
-        mistake: 'With 是介系詞，後面只能接名詞片語，不可直接接完整子句（不可寫 With AI develops rapidly）。',
+        zh: '隨著……的快速發展／來臨，……',
+        structure: '介系詞片語引導時代背景，後方接完整主要子句',
+        usage: '第一段破題引出科技、數位工具、環境或社會變遷。',
+        mistake: 'With 是介系詞，後接名詞片語，不可直接接完整子句。',
         topic: '科技與AI',
-        synonyms: 'As [Topic] advances at an unprecedented pace, ...'
+        synonyms: 'As [Topic] advances rapidly, ...'
       },
       {
-        regex: /\bnot\s+only\b[\s\S]{1,80}\bbut\s+(also\s+)?\b/i,
-        title: 'Not only + V/倒裝句, but (also) + S + V',
-        zh: '不僅……，而且……（遞進強調句型）',
-        structure: '對等連接詞組，若 Not only 放句首，後方子句必須倒裝（助動詞提前）',
-        usage: '用來列舉某項做法或習慣帶來的雙重好處或雙重負面影響，增加論述層次。',
-        mistake: '對等連接詞前後詞性必須對稱；若 Not only 在句首忘記倒裝會被扣文法分。',
+        regex: /\bnot\s+only\b[\s\S]{1,90}\bbut\s+(also\s+)?\b/i,
+        title: 'Not only + ..., but (also) + ...',
+        zh: '不僅……，而且……',
+        structure: '連接兩個平行對等成分；若 Not only 置於句首，該子句須倒裝',
+        usage: '同時陳述兩項優點、原因或影響，強化論述說服力。',
+        mistake: '前後詞性需對稱；句首倒裝時要將助動詞／be 動詞放主詞前。',
         topic: '通用論述',
         synonyms: 'In addition to V-ing, S + also + V...'
       },
       {
-        regex: /\b(although|though|while|whereas|even\s+though|despite|in\s+spite\s+of)\b/i,
-        title: 'Although / While / Despite..., S + V...（讓步與對比轉折）',
-        zh: '雖然……，然而…… / 儘管……',
-        structure: 'Although / While + 完整子句；Despite / In spite of + 名詞或 V-ing',
-        usage: '適合正反並陳題型，先承認另一方的優點，再轉折帶出自己的核心立場。',
-        mistake: '英文中 Although 與 but 絕對不可同時出現在同一句中！Despite 後面不可直接加 of 或子句。',
+        regex: /\b(although|though|while|whereas|even\s+though)\b/i,
+        title: 'Although / While / Whereas + S + V, S + V',
+        zh: '雖然……／然而……（對比或讓步子句）',
+        structure: '從屬連接詞引導副詞子句，while / whereas 常用來做正反對比',
+        usage: '正反並陳題型或轉折段落中非常實用。',
+        mistake: '切勿在同一個句子裡同時使用 although 與 but。',
         topic: '通用論述',
-        synonyms: 'Admittedly, ... However, ... / On the one hand, ... On the other hand, ...'
+        synonyms: 'Despite + N/V-ing, S + V...'
       },
       {
-        regex: /\b(there\s+is\s+no\s+denying\s+that|undeniably|it\s+is\s+widely\s+(believed|acknowledged|recognized)\s+that)\b/i,
-        title: 'There is no denying that / It is widely acknowledged that + S + V',
-        zh: '無可否認的是…… / 眾所周知……',
-        structure: '客觀論述起手式，後方接完整事實陳述句',
-        usage: '用於引言段提出普遍現象，或用於論點段強化說服力，避免一直重複 I think。',
-        mistake: 'There is no denying 後面要接 that 子句，不可直接接名詞。',
+        regex: /\b(despite|in\s+spite\s+of)\b/i,
+        title: 'Despite / In spite of + N / V-ing, S + V',
+        zh: '儘管……，……',
+        structure: '介系詞片語，後接名詞或動名詞（V-ing）',
+        usage: '用來表達克服困難或逆境仍達成目標。',
+        mistake: 'Despite 後面不可直接加 of，也不可直接接完整主詞＋動詞子句。',
+        topic: '個人成長',
+        synonyms: 'Although / Even though + S + V'
+      },
+      {
+        regex: /\b(as\s+soon\s+as|the\s+moment|once)\b/i,
+        title: 'As soon as / Once + S + V, S + V',
+        zh: '一……就……／一旦……',
+        structure: '時間副詞子句；若主要子句表未來，子句內通常用現在式代替未來式',
+        usage: '描述條件達成後的自然反應或後續變化。',
+        mistake: '時間子句中避免直接用 will + V 代替未來時間。',
         topic: '通用論述',
-        synonyms: 'It goes without saying that... / Undoubtedly, ...'
+        synonyms: 'Upon + V-ing, S + V...'
       },
       {
         regex: /\b(lead\s+to|result\s+in|contribute\s+to|give\s+rise\s+to|account\s+for|stem\s+from)\b/i,
-        title: 'A + lead to / contribute to / stem from + B（因果邏輯句型）',
-        zh: 'A 導致 / 促成 B；或 A 源自於 B',
-        structure: '主詞 + 因果動詞片語 + 名詞 / V-ing',
-        usage: '分析現象成因或後果的核心骨幹句，取代單調的 because / so。',
-        mistake: 'lead to 與 contribute to 中的 to 是介系詞，後面若接動詞必須改成 V-ing！',
+        title: 'A + lead to / contribute to / stem from + B',
+        zh: 'A 導致／促成 B；或 A 源自於 B',
+        structure: '因果動詞片語 + 名詞或動名詞（V-ing）',
+        usage: '分析問題成因或現象後果的核心句型。',
+        mistake: 'lead to、contribute to、give rise to 中的 to 是介系詞，後接動詞須用 V-ing。',
         topic: '通用論述',
-        synonyms: 'be responsible for / bring about / be attributed to'
+        synonyms: 'bring about / be responsible for / be attributed to'
       },
       {
-        regex: /\b(so|such)\b[\s\S]{1,40}\bthat\b/i,
+        regex: /\b(so|such)\b[\s\S]{1,45}\bthat\b/i,
         title: 'so + adj./adv. + that / such + (a/an) adj. + N + that',
         zh: '如此……以至於……',
-        structure: '程度副詞/形容詞引導結果子句',
-        usage: '適合在記敘文描寫情緒衝擊，或在論說文強調問題的嚴重程度。',
-        mistake: 'so 後面直接加形容詞，such 後面中心語必須是名詞。',
-        topic: '個人成長',
+        structure: '程度修飾語搭配 that 結果子句',
+        usage: '強調程度強烈或造成的影響。',
+        mistake: 'so 後接形容詞/副詞；such 後需接名詞片語。',
+        topic: '通用論述',
         synonyms: 'to such an extent that...'
       },
       {
         regex: /\b(by|through)\s+[a-z]+ing\b/i,
-        title: 'By / Through + V-ing, S + can + V...（方法與手段句型）',
-        zh: '藉由……，我們能夠……',
-        structure: '介系詞 By / Through + 動名詞片語，置於句首或句尾表方式',
-        usage: '第二段提出具體解決方法時最穩健的高分結構。',
-        mistake: '介系詞後方動詞務必加 -ing，不可用原形動詞。',
+        title: 'By / Through + V-ing, S + can/should + V',
+        zh: '藉由……，……能夠／應該……',
+        structure: '手段介系詞片語 + 動名詞',
+        usage: '說明具體方法或途徑。',
+        mistake: '介系詞後方動詞必須使用 V-ing 形式。',
         topic: '通用論述',
-        synonyms: 'Only by V-ing can we + 原形動詞（倒裝強調用法）'
+        synonyms: 'Only by V-ing can + S + V...'
       },
       {
-        regex: /\b(when|while|if|once|unless)\s+[a-z]+(ed|ing)\b/i,
-        title: '連接詞 + 分詞構句 (When / While / Once + V-ing / V-pp)',
-        zh: '當……時 / 一旦……（精簡分詞結構）',
-        structure: '省略主詞與 be 動詞的副詞子句，主動用 V-ing，被動用 V-pp',
-        usage: '讓句子更精煉高級，展現高中生進階文法掌握度。',
-        mistake: '分詞構句的邏輯主詞必須與主要子句的主詞完全一致，否則會形成懸垂分詞錯誤。',
+        regex: /\b(in\s+order\s+to|so\s+as\s+to)\b/i,
+        title: 'in order to / so as to + 原形動詞',
+        zh: '為了……（明確表達目的）',
+        structure: '不定詞目的片語，否定形式為 in order not to + V',
+        usage: '提出解決方案或行動目的時比單純 to V 更清楚正式。',
+        mistake: '後面必須接原形動詞。',
         topic: '通用論述',
-        synonyms: 'Upon V-ing, S + V...'
+        synonyms: 'so that + S + can/may + V'
       },
       {
-        regex: /\bit\s+is\s+[\w\s]{2,35}\b(that|who)\b/i,
-        title: 'It is + 強調部分 + that / who + 其餘句子（分裂強調句）',
-        zh: '正是……才……（強調特定主詞、受詞或時間地點）',
-        structure: '將想強調的成分夾在 It is 與 that 中間',
-        usage: '結論段收尾或點出關鍵轉折因素時使用，極具語氣張力。',
-        mistake: '把 It is... that 拿掉後，剩下的字必須能拼成一個文法完整的句子。',
+        regex: /\bwhat\s+(matters|makes|remains|is)\b/i,
+        title: 'What + V... + is + N / that 子句',
+        zh: '真正重要的是……／……的是……',
+        structure: 'What 引导名詞子句作主詞，視為單數',
+        usage: '作文結尾點出核心價值或關鍵態度時非常好用。',
+        mistake: 'What 引導的主詞子句作單數看待，動詞多用單數。',
         topic: '個人成長',
-        synonyms: 'What matters most is + N / that...'
+        synonyms: 'The most crucial factor is that...'
+      },
+      {
+        regex: /\b(there\s+is\s+no\s+denying\s+that|it\s+is\s+widely\s+(believed|acknowledged|recognized|accepted)\s+that)\b/i,
+        title: 'It is widely believed / acknowledged that + S + V',
+        zh: '普遍認為……／眾所周知……',
+        structure: '客觀引述句型，帶出社會共識或普遍看法',
+        usage: '用來鋪陳背景觀點或與個人看法做對比。',
+        mistake: '注意 that 子句內部的主詞單複數與時態。',
+        topic: '通用論述',
+        synonyms: 'Undeniably, / It goes without saying that...'
+      },
+      {
+        regex: /,\s*[a-z]+ing\b/i,
+        title: 'S + V..., V-ing...（附帶狀況或結果分詞構句）',
+        zh: '……，同時／進而造成……',
+        structure: '逗號後接現在分詞，表示伴隨動作或自然結果',
+        usage: '串聯動作或交代後續效應，讓句子更有層次。',
+        mistake: 'V-ing 的邏輯主詞必須是前面主要子句的主詞，且為主動關係。',
+        topic: '通用論述',
+        synonyms: 'S + V..., which leads to / results in...'
+      },
+      {
+        regex: /\b(whether\s+[\w\s]{1,35}\s+or\s+not|whether\s+[\w\s]{1,25}\s+or\s+[\w\s]{1,25})\b/i,
+        title: 'whether ... or (not) + S + V',
+        zh: '無論……或……／是否……',
+        structure: '可引導名詞子句或讓步副詞子句',
+        usage: '表示在各種情況下皆成立的原則或現象。',
+        mistake: '表示「是否」作受詞或主詞時，口語或正式寫作多用 whether，if 較少放句首。',
+        topic: '通用論述',
+        synonyms: 'No matter whether + S + V...'
+      },
+      {
+        regex: /\bit\s+takes\s+[\w\s]{1,25}\s+to\s+[a-z]+\b/i,
+        title: 'It takes + 時間/精力 + to + V',
+        zh: '花費……時間／精力去做……',
+        structure: '虛主詞 It + takes + 人/時間/精力 + to V',
+        usage: '說明學習、改變習慣或推動政策需要時間與耐心。',
+        mistake: 'takes 後面要接不定詞 to V，而非 V-ing。',
+        topic: '校園與學習',
+        synonyms: 'S + spend(s) + 時間/金錢 + (in) V-ing'
+      },
+      {
+        regex: /\b(prevent|stop|keep)\s+[\w\s]{1,25}\s+from\s+[a-z]+ing\b/i,
+        title: 'prevent / stop / keep + 受詞 + from + V-ing',
+        zh: '阻止／防止……做某事',
+        structure: '及物動詞 + 受詞 + from + 動名詞',
+        usage: '討論風險控管、健康防護或問題改善時很常用。',
+        mistake: 'from 後面要接 V-ing。',
+        topic: '通用論述',
+        synonyms: 'hinder / deter + 受詞 + from + V-ing'
       }
     ];
 
+    // ==================== 擴充版：常用搭配詞與進階詞彙庫（40+ 組） ====================
     const COLLOCATION_DICTIONARY = [
-      { pattern: /\bplay\s+an?\s+(important|crucial|vital|indispensable|key|pivotal)\s+role\s+in\b/i, en: 'play a crucial / indispensable role in + N/V-ing', zh: '在……中扮演關鍵／不可或缺的角色', notes: 'in 為介系詞，後接名詞或動名詞；可替換為 be instrumental in', type: 'collocation' },
-      { pattern: /\bpose\s+a\s+(severe|serious|grave|potential|major)\s+threat\s+to\b/i, en: 'pose a severe threat to + N', zh: '對……構成嚴重威脅', notes: '比 cause a problem to 更具正式學術感，常見於環境與科技議題', type: 'collocation' },
-      { pattern: /\btake\s+(concrete|effective|immediate|practical|preventive)\s+(measures|steps|action)\b/i, en: 'take concrete measures / steps to + V', zh: '採取具體／有效措施以……', notes: '搭配動詞固定用 take，後方接不定詞 to V 表目的', type: 'collocation' },
-      { pattern: /\bstrike\s+a\s+balance\s+between\b/i, en: 'strike a balance between A and B', zh: '在 A 與 B 之間取得平衡', notes: '學測雙面議論題（如科技便利與隱私、課業與社團）必備搭配詞', type: 'collocation' },
-      { pattern: /\braise\s+(public\s+)?awareness\s+(of|about)\b/i, en: 'raise public awareness of + N', zh: '提升大眾對……的意識', notes: '動詞固定搭配 raise（不可用 arise 或 rise）', type: 'collocation' },
-      { pattern: /\bbroaden\s+(one's|our|my|their)\s+horizons\b/i, en: "broaden one's horizons", zh: '拓展某人的視野', notes: '常見於閱讀、旅行、跨文化交流或社團活動主題；同義：expand perspective', type: 'collocation' },
-      { pattern: /\bcultivate\s+(critical\s+thinking|a\s+habit|independence|creativity)\b/i, en: 'cultivate critical thinking / good habits', zh: '培養批判性思考／良好習慣', notes: '比 develop 更優雅的動詞搭配，適合教育與學習類題目', type: 'collocation' },
-      { pattern: /\bmake\s+(great|significant|substantial|remarkable)\s+progress\b/i, en: 'make significant progress in + N/V-ing', zh: '在……方面取得顯著進步', notes: 'progress 為不可數名詞，不可加 a 或複數 s', type: 'collocation' },
-      { pattern: /\bhave\s+a\s+(profound|lasting|positive|negative|adverse)\s+(impact|effect|influence)\s+on\b/i, en: 'have a profound impact on + N', zh: '對……產生深遠的影響', notes: '介系詞固定搭配 on；形容詞可用 profound（深遠）或 adverse（負面）', type: 'collocation' },
-      { pattern: /\bovercome\s+(obstacles|setbacks|difficulties|challenges)\b/i, en: 'overcome obstacles / setbacks', zh: '克服障礙／挫折', notes: '記敘文與成長勵志題型高頻動賓搭配；同義：surmount challenges', type: 'collocation' },
-      { pattern: /\bspare\s+no\s+effort\s+to\b/i, en: 'spare no effort to + V', zh: '不遺餘力地去……', notes: '語氣強烈，適合用在表達決心或政府/學校全力推動某事', type: 'collocation' },
-      { pattern: /\bbe\s+exposed\s+to\b/i, en: 'be exposed to + N/V-ing', zh: '接觸到……／暴露於……之下', notes: 'to 為介系詞，後接名詞（如 be exposed to diverse cultures）', type: 'collocation' },
-      { pattern: /\b(indispensable|essential|crucial|vital)\b/i, en: 'indispensable (adj.)', zh: '不可或缺的、極其重要的', notes: '高級替換字，用來取代重複使用的 very important', type: 'vocab' },
-      { pattern: /\b(deteriorate|aggravate|exacerbate)\b/i, en: 'deteriorate (v.) / aggravate (v.)', zh: '惡化／使……加劇', notes: 'deteriorate 為不及物（環境惡化）；aggravate 為及物（使問題惡化）', type: 'vocab' },
-      { pattern: /\b(alleviate|mitigate|ease)\b/i, en: 'alleviate / mitigate (v.)', zh: '減輕、緩和（壓力、問題、痛苦）', notes: '常見搭配：alleviate academic pressure（減輕課業壓力）', type: 'vocab' },
-      { pattern: /\b(foster|nurture|facilitate)\b/i, en: 'foster / facilitate (v.)', zh: '促進、培養、使……更順利', notes: '常見搭配：facilitate communication（促進溝通）、foster teamwork', type: 'vocab' },
-      { pattern: /\b(inevitable|unavoidable)\b/i, en: 'inevitable (adj.)', zh: '無可避免的、必然發生的', notes: '常見句型：It is inevitable that...（……是無可避免的）', type: 'vocab' },
-      { pattern: /\b(beneficial|advantageous|rewarding)\b/i, en: 'beneficial / rewarding (adj.)', zh: '有益的／值得的、有收穫的', notes: '搭配：be beneficial to + N；a rewarding experience（收穫滿滿的經驗）', type: 'vocab' },
-      { pattern: /\b(perspective|viewpoint|standpoint)\b/i, en: 'from a ... perspective', zh: '從……的角度／觀點來看', notes: '常用搭配：from a long-term perspective（從長遠角度來看）', type: 'vocab' },
-      { pattern: /\b(consequently|therefore|hence|thus)\b/i, en: 'Consequently, / Hence, + S + V', zh: '因此、結果（正式因果轉折副詞）', notes: '置於句首時後方需加逗號，不可直接當連接詞連接兩個完整子句', type: 'argument' },
-      { pattern: /\b(moreover|furthermore|additionally)\b/i, en: 'Moreover, / Furthermore, + S + V', zh: '此外、再者（遞進論點轉折詞）', notes: '用於第二論點開頭，取代單調的 And 或 Also', type: 'argument' },
-      { pattern: /\b(nevertheless|nonetheless|conversely|on\s+the\s+contrary)\b/i, en: 'Nevertheless, / Conversely, + S + V', zh: '然而、儘管如此／相反地', notes: '強烈語氣轉折詞，適合反駁對立觀點時使用', type: 'argument' }
+      { pattern: /\b(be\s+derived\s+from|derive\s+[\w\s]{1,20}\s+from)\b/i, en: 'be derived from + N', zh: '源自於、從……獲得／衍生', notes: '正式學術搭配，可替換 come from / get from', type: 'collocation' },
+      { pattern: /\bredirect\s+[\w\s]{1,20}\s+to\b/i, en: 'redirect A to B', zh: '將 A 重新導向／輸送到 B', notes: '常用於資源、注意力、資金或血液流向的調配', type: 'collocation' },
+      { pattern: /\bbuild\s+up\s+(in|on)\b/i, en: 'build up in + N', zh: '在……中累積／積聚', notes: '可指壓力、乳酸、情緒或經驗的累積', type: 'collocation' },
+      { pattern: /\b(vigorous\s+exercise|intense\s+competition|demanding\s+workout)\b/i, en: 'vigorous exercise / intense competition', zh: '劇烈運動／激烈競賽／高強度訓練', notes: '比 hard exercise 更道地精準', type: 'collocation' },
+      { pattern: /\b(speed\s+up|accelerate)\b/i, en: 'speed up (the recovery process)', zh: '加快、加速（復原／發展進程）', notes: '反義搭配為 slow down', type: 'collocation' },
+      { pattern: /\b(reap\s+the\s+rewards\s+of|reap\s+the\s+benefits\s+of)\b/i, en: 'reap the rewards / benefits of + N', zh: '收穫……的回報／好處', notes: '學測高分動賓搭配，適合用在努力付出後的成果', type: 'collocation' },
+      { pattern: /\bplay\s+an?\s+(important|crucial|vital|indispensable|key|pivotal|significant)\s+role\s+in\b/i, en: 'play a crucial / indispensable role in + N/V-ing', zh: '在……中扮演關鍵／不可或缺的角色', notes: 'in 為介系詞，後接名詞或 V-ing', type: 'collocation' },
+      { pattern: /\bpose\s+a\s+(severe|serious|grave|potential|major)\s+threat\s+to\b/i, en: 'pose a severe threat to + N', zh: '對……構成嚴重威脅', notes: '比 cause a problem to 更具正式感', type: 'collocation' },
+      { pattern: /\btake\s+(concrete|effective|immediate|practical|preventive)\s+(measures|steps|action)\b/i, en: 'take concrete measures / steps to + V', zh: '採取具體／有效措施以……', notes: '搭配動詞固定用 take', type: 'collocation' },
+      { pattern: /\bstrike\s+a\s+balance\s+between\b/i, en: 'strike a balance between A and B', zh: '在 A 與 B 之間取得平衡', notes: '雙面議論題必備搭配', type: 'collocation' },
+      { pattern: /\braise\s+(public\s+)?awareness\s+(of|about)\b/i, en: 'raise public awareness of + N', zh: '提升大眾對……的意識', notes: '動詞固定用 raise', type: 'collocation' },
+      { pattern: /\bbroaden\s+(one's|our|my|their|his|her)\s+horizons\b/i, en: "broaden one's horizons", zh: '拓展某人的視野', notes: '可替換為 expand one's perspective', type: 'collocation' },
+      { pattern: /\bcultivate\s+(critical\s+thinking|a\s+habit|independence|creativity)\b/i, en: 'cultivate critical thinking / good habits', zh: '培養批判性思考／良好習慣', notes: '教育與學習主題高分搭配', type: 'collocation' },
+      { pattern: /\bmake\s+(great|significant|substantial|remarkable)\s+progress\b/i, en: 'make significant progress in + N/V-ing', zh: '在……方面取得顯著進步', notes: 'progress 為不可數名詞', type: 'collocation' },
+      { pattern: /\bhave\s+a\s+(profound|lasting|positive|negative|adverse|beneficial)\s+(impact|effect|influence)\s+on\b/i, en: 'have a profound / adverse impact on + N', zh: '對……產生深遠／不利的影響', notes: '介系詞固定用 on', type: 'collocation' },
+      { pattern: /\bovercome\s+(obstacles|setbacks|difficulties|challenges)\b/i, en: 'overcome obstacles / setbacks', zh: '克服障礙／挫折', notes: '同義：surmount challenges', type: 'collocation' },
+      { pattern: /\b(take\s+[\w\s]{1,20}\s+into\s+account|take\s+[\w\s]{1,20}\s+into\s+consideration)\b/i, en: 'take A into account / consideration', zh: '將 A 納入考量', notes: '可替換為 consider A', type: 'collocation' },
+      { pattern: /\b(keep\s+pace\s+with|catch\s+up\s+with)\b/i, en: 'keep pace with + N', zh: '跟上……的步伐／進度', notes: '常見於科技或時代變化主題', type: 'collocation' },
+      { pattern: /\b(attribute\s+[\w\s]{1,20}\s+to|be\s+attributed\s+to)\b/i, en: 'attribute A to B', zh: '把 A 歸因於 B', notes: '分析原因時非常好用的動詞搭配', type: 'collocation' },
+      { pattern: /\b(curb|alleviate|mitigate|ease)\b/i, en: 'curb / alleviate / mitigate (v.)', zh: '抑制、減輕、緩和', notes: '常用於減輕壓力、疼痛、污染或問題', type: 'vocab' },
+      { pattern: /\b(indispensable|essential|crucial|vital|pivotal)\b/i, en: 'indispensable / vital / crucial (adj.)', zh: '不可或缺的、極其重要的', notes: '替換重複使用的 very important', type: 'vocab' },
+      { pattern: /\b(deteriorate|aggravate|exacerbate)\b/i, en: 'deteriorate / aggravate (v.)', zh: '惡化／使……加劇', notes: 'deteriorate 常指狀況變差；aggravate 常指使問題更嚴重', type: 'vocab' },
+      { pattern: /\b(foster|nurture|facilitate)\b/i, en: 'foster / facilitate (v.)', zh: '促進、培養、使……更順利', notes: '常用於 facilitate learning / communication', type: 'vocab' },
+      { pattern: /\b(inevitable|unavoidable)\b/i, en: 'inevitable / unavoidable (adj.)', zh: '無可避免的、必然發生的', notes: '常用於陳述客觀趨勢', type: 'vocab' },
+      { pattern: /\b(beneficial|advantageous|rewarding)\b/i, en: 'beneficial / rewarding (adj.)', zh: '有益的／值得的、有收穫的', notes: 'be beneficial to + N', type: 'vocab' },
+      { pattern: /\b(virtually|practically|seemingly)\b/i, en: 'virtually / seemingly (adv.)', zh: '幾乎、實質上／表面上看來', notes: '常用於修飾範圍或現象', type: 'vocab' },
+      { pattern: /\b(consequently|therefore|hence|thus)\b/i, en: 'Consequently, / Hence, + S + V', zh: '因此、結果', notes: '轉折副詞，置於句首常加逗號', type: 'argument' },
+      { pattern: /\b(moreover|furthermore|additionally)\b/i, en: 'Moreover, / Furthermore, + S + V', zh: '此外、再者', notes: '補充另一層論點時使用', type: 'argument' },
+      { pattern: /\b(nevertheless|nonetheless|conversely|similarly)\b/i, en: 'Nevertheless, / Similarly, + S + V', zh: '然而／類似地', notes: '視上下文做對比或類比轉折', type: 'argument' }
     ];
 
     let lastAnalyzedItems = [];
 
-    function insertDemoParagraph() {
-      const demoText = "With the rapid advancement of artificial intelligence, it is imperative that students cultivate critical thinking rather than rely blindly on technology. Although AI tools can facilitate learning and alleviate academic pressure, overdependence on them may pose a severe threat to independent problem-solving skills. Therefore, schools should take concrete measures to help teenagers strike a balance between technological convenience and genuine intellectual growth.";
+    function insertClozeDemoParagraph() {
+      const demoText = "16. (A) _____ what health benefits might be derived from plunging into an icy tub, cold water immersion has gained popularity. This forces the body to redirect more blood to vital organs. Consequently, circulation carries oxygen and nutrients more efficiently. As soon as a body leaves chilly water, blood vessels expand again. The quicker lactic acid is removed, the quicker athletes recover from vigorous exercise. Freezing as it might be, this practice can help curb soreness and speed up recovery.";
       document.getElementById('raw-english-text').value = demoText;
-      showToast('已填入學測 AI 議題範文段落，請點下方分析按鈕！');
+      showToast('已填入含空格與題號的克漏字範例，點下方按鈕測試清洗與分析！');
+    }
+
+    // 針對克漏字 / 文意選填 / 篇章結構 / 手寫 OCR 雜訊的清洗函式
+    function cleanClozeAndOcrNoise() {
+      const textarea = document.getElementById('raw-english-text');
+      let text = textarea.value;
+      if (!text.trim()) return;
+
+      text = text
+        // 移除題號如 16. 或 (16)
+        .replace(/(?:^|\s)\(?\d{1,2}\)?\.\s*/g, ' ')
+        // 移除孤立的選項標記如 (A) [B] 或單獨大寫 A-F 字母（前後有空白或換行）
+        .replace(/(?:^|\s)[\(\[]?[A-F][\)\]]?(?=\s|$)/g, ' ')
+        // 移除連續底線空格 ____
+        .replace(/_{2,}/g, ' ')
+        // 合併行尾連字號斷字
+        .replace(/-\s*\n\s*/g, '')
+        // 合併單一換行
+        .replace(/([^\n])\n([^\n])/g, '$1 $2')
+        // 移除常見 OCR 亂碼符號串（保留基本標點與撇號）
+        .replace(/[|~`^=\\<>#%&*;]+/g, ' ')
+        .replace(/\s{2,}/g, ' ')
+        .trim();
+
+      textarea.value = text;
+      showToast('已清洗題號、選項代號、空格與 OCR 雜訊');
     }
 
     function detectTopicFromText(text) {
@@ -596,30 +728,49 @@
       if (/\b(environment|climate|plastic|pollution|sustainable|carbon|energy|eco)\b/i.test(text)) return '環境永續';
       if (/\b(school|student|exam|academic|teacher|learning|education|campus)\b/i.test(text)) return '校園與學習';
       if (/\b(society|culture|tradition|elderly|community|public|volunteer)\b/i.test(text)) return '社會與文化';
-      if (/\b(failure|setback|habit|dream|confidence|perseverance|experience)\b/i.test(text)) return '個人成長';
+      if (/\b(health|cold|water|exercise|athlete|recovery|muscle|sleep|diet)\b/i.test(text)) return '個人成長';
       return '通用論述';
     }
 
-    function findExampleSentence(sentences, regex) {
-      const found = sentences.find(s => regex.test(s));
-      return found || sentences[0] || '';
+    // 判斷句子是否「完整且乾淨」，排除殘缺半句或亂碼
+    function isCleanCompleteSentence(s) {
+      const cleaned = s.trim();
+      if (cleaned.length < 18) return false;
+      const alphaMatches = cleaned.match(/[a-zA-Z]/g) || [];
+      const nonAsciiMatches = cleaned.match(/[^\x00-\x7F]/g) || [];
+      // 若非 ASCII 字元太多（代表夾雜大量中文或亂碼）則排除
+      if (nonAsciiMatches.length > 4) return false;
+      // 英文字母需佔一定比例
+      if (alphaMatches.length / cleaned.length < 0.65) return false;
+      // 至少要有兩個完整英文單字（3字母以上）
+      const words = cleaned.match(/\b[a-zA-Z]{3,}\b/g) || [];
+      if (words.length < 3) return false;
+      return true;
+    }
+
+    function findCleanExampleSentence(cleanSentences, regex) {
+      const found = cleanSentences.find(s => regex.test(s));
+      return found || cleanSentences[0] || '';
     }
 
     function analyzeEnglishPassage() {
+      cleanClozeAndOcrNoise();
       const raw = document.getElementById('raw-english-text').value.trim();
       if (!raw) {
-        showToast('請先拍照掃描、上傳 PDF 或貼上英文內容');
+        showToast('請先拍照框選、上傳 PDF 或貼上英文內容');
         return;
       }
 
-      // 拆句
-      const sentences = raw
+      const allSegments = raw
         .replace(/([.!?])\s+(?=[A-Z])/g, '$1|')
         .split('|')
         .map(s => s.trim())
-        .filter(s => s.length > 3);
+        .filter(s => s.length > 2);
 
-      const detectedTopic = detectTopicFromText(raw);
+      const cleanSentences = allSegments.filter(isCleanCompleteSentence);
+      const analysisCorpus = cleanSentences.length > 0 ? cleanSentences.join(' ') : raw;
+
+      const detectedTopic = detectTopicFromText(analysisCorpus);
       document.getElementById('item-topic').value = detectedTopic;
 
       const matchedPatterns = [];
@@ -628,8 +779,8 @@
 
       // 1. 掃描高分句型
       PATTERN_RULES.forEach(rule => {
-        if (rule.regex.test(raw)) {
-          const exampleSent = findExampleSentence(sentences, rule.regex);
+        if (rule.regex.test(analysisCorpus)) {
+          const exampleSent = findCleanExampleSentence(cleanSentences, rule.regex);
           const itemObj = {
             type: 'pattern',
             topic: rule.topic === '通用論述' ? detectedTopic : rule.topic,
@@ -637,7 +788,6 @@
             zh: `${rule.zh}（結構：${rule.structure}）`,
             notes: `【用法】${rule.usage} ｜ 【易錯】${rule.mistake} ｜ 【替換】${rule.synonyms}`,
             example: exampleSent,
-            structure: rule.structure,
             usage: rule.usage,
             mistake: rule.mistake,
             synonyms: rule.synonyms
@@ -647,10 +797,10 @@
         }
       });
 
-      // 2. 掃描搭配詞、進階單字與轉折詞
+      // 2. 掃描搭配詞、進階詞彙與轉折詞
       COLLOCATION_DICTIONARY.forEach(col => {
-        if (col.pattern.test(raw)) {
-          const exampleSent = findExampleSentence(sentences, col.pattern);
+        if (col.pattern.test(analysisCorpus)) {
+          const exampleSent = findCleanExampleSentence(cleanSentences, col.pattern);
           const itemObj = {
             type: col.type,
             topic: detectedTopic,
@@ -664,18 +814,17 @@
         }
       });
 
-      // 若短句未命中預設規則，提供基礎句構拆解卡片，確保任何句子都能整理
-      if (matchedPatterns.length === 0 && sentences.length > 0) {
-        const s0 = sentences[0];
+      // 若完全沒有命中規則，只挑選「完整乾淨的句子」作為句型參考，絕不抓亂碼
+      if (matchedPatterns.length === 0 && cleanSentences.length > 0) {
+        const bestSent = cleanSentences[0];
         const fallbackPattern = {
           type: 'pattern',
           topic: detectedTopic,
-          en: s0.length > 75 ? s0.slice(0, 75) + '...' : s0,
-          zh: '自訂拆解核心句（請點擊下方「編輯/補充中文」完善翻譯）',
+          en: bestSent,
+          zh: '完整句型結構參考（可點擊「編輯」補充中文翻譯與重點文法）',
           notes: '可觀察句首連接詞、主要動詞時態及介系詞搭配',
-          example: s0,
-          structure: '主詞 + 動詞 + 修飾語結構',
-          usage: '適用於相關主題之論述句',
+          example: bestSent,
+          usage: '適用於相關主題之論述或說明',
           mistake: '注意主詞單複數與動詞時態一致',
           synonyms: '可嘗試改用分詞構句或倒裝句提升層次'
         };
@@ -683,42 +832,43 @@
         lastAnalyzedItems.push(fallbackPattern);
       }
 
-      // 渲染報告
       document.getElementById('analysis-results-wrapper').classList.remove('hidden');
       document.getElementById('analysis-summary-text').textContent =
-        `主題判定：${detectedTopic} • 抓出 ${matchedPatterns.length} 個句型、${matchedCollocations.length} 組搭配詞/字彙`;
+        `主題：${detectedTopic} • 完整句 ${cleanSentences.length} 句 • 抓出 ${matchedPatterns.length} 個句型、${matchedCollocations.length} 組搭配/字彙`;
 
       document.getElementById('pattern-badge').textContent = matchedPatterns.length;
       document.getElementById('collocation-badge').textContent = matchedCollocations.length;
 
-      // 渲染句型卡片
       const patternListEl = document.getElementById('detected-patterns-list');
-      patternListEl.innerHTML = matchedPatterns.map((p, idx) => `
-        <div class="bg-white border border-blue-200 rounded-2xl p-4 shadow-sm space-y-2.5">
-          <div class="flex items-start justify-between gap-2">
-            <span class="text-[11px] font-bold px-2 py-0.5 rounded bg-blue-600 text-white">高分句型 #${idx + 1}</span>
-            <div class="flex gap-1.5">
-              <button onclick='loadItemToEditor(${JSON.stringify(p)})' class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-semibold">編輯</button>
-              <button onclick='quickSaveAnalyzedItem(${JSON.stringify(p)})' class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-xs font-bold active:scale-95">+ 收入素材庫</button>
+      if (matchedPatterns.length === 0) {
+        patternListEl.innerHTML = `<div class="bg-white border border-slate-200 rounded-xl p-3 text-xs text-slate-500">目前未偵測到完整英文句型，建議框選更完整的英文句子或到下方手動新增。</div>`;
+      } else {
+        patternListEl.innerHTML = matchedPatterns.map((p, idx) => `
+          <div class="bg-white border border-blue-200 rounded-2xl p-4 shadow-sm space-y-2.5">
+            <div class="flex items-start justify-between gap-2">
+              <span class="text-[11px] font-bold px-2 py-0.5 rounded bg-blue-600 text-white">高分句型 #${idx + 1}</span>
+              <div class="flex gap-1.5">
+                <button onclick='loadItemToEditor(${JSON.stringify(p)})' class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-semibold">編輯</button>
+                <button onclick='quickSaveAnalyzedItem(${JSON.stringify(p)})' class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-xs font-bold active:scale-95">+ 收入素材庫</button>
+              </div>
             </div>
+            <div>
+              <h5 class="text-sm font-bold text-blue-950 leading-snug">${escapeHTML(p.en)}</h5>
+              <p class="text-xs font-semibold text-slate-700 mt-1">${escapeHTML(p.zh)}</p>
+            </div>
+            <div class="bg-slate-50 rounded-xl p-2.5 text-xs text-slate-600 space-y-1 border border-slate-100">
+              <p><strong class="text-slate-800">🎯 適用情境：</strong>${escapeHTML(p.usage || '')}</p>
+              <p><strong class="text-rose-700">⚠️ 常見錯誤：</strong>${escapeHTML(p.mistake || '')}</p>
+              <p><strong class="text-indigo-700">🔄 高分替換：</strong>${escapeHTML(p.synonyms || '')}</p>
+            </div>
+            ${p.example ? `<p class="text-xs text-slate-500 italic border-l-2 border-blue-300 pl-2.5">例句：${escapeHTML(p.example)}</p>` : ''}
           </div>
-          <div>
-            <h5 class="text-sm font-bold text-blue-950 leading-snug">${escapeHTML(p.en)}</h5>
-            <p class="text-xs font-semibold text-slate-700 mt-1">${escapeHTML(p.zh)}</p>
-          </div>
-          <div class="bg-slate-50 rounded-xl p-2.5 text-xs text-slate-600 space-y-1 border border-slate-100">
-            <p><strong class="text-slate-800">🎯 適用情境：</strong>${escapeHTML(p.usage)}</p>
-            <p><strong class="text-rose-700">⚠️ 常見錯誤：</strong>${escapeHTML(p.mistake)}</p>
-            <p><strong class="text-indigo-700">🔄 高分替換：</strong>${escapeHTML(p.synonyms)}</p>
-          </div>
-          ${p.example ? `<p class="text-xs text-slate-500 italic border-l-2 border-blue-300 pl-2.5">原句：${escapeHTML(p.example)}</p>` : ''}
-        </div>
-      `).join('');
+        `).join('');
+      }
 
-      // 渲染搭配詞與進階字彙卡片
       const colListEl = document.getElementById('detected-collocations-list');
       if (matchedCollocations.length === 0) {
-        colListEl.innerHTML = `<div class="bg-white border border-slate-200 rounded-xl p-3 text-xs text-slate-400">此段落未偵測到預設學術搭配詞，你可在下方手動補充片語。</div>`;
+        colListEl.innerHTML = `<div class="bg-white border border-slate-200 rounded-xl p-3 text-xs text-slate-400">此段落未命中預設搭配詞，你可在下方手動補充片語。</div>`;
       } else {
         const typeTagMap = {
           collocation: { text: '常用搭配詞', cls: 'bg-indigo-100 text-indigo-700' },
@@ -747,92 +897,200 @@
         }).join('');
       }
 
-      // 渲染逐句對照
       const sentListEl = document.getElementById('extracted-sentences-list');
-      sentListEl.innerHTML = sentences.map((s, idx) => {
-        const hitPatterns = PATTERN_RULES.filter(r => r.regex.test(s)).map(r => r.title.split('（')[0]);
-        const hitCols = COLLOCATION_DICTIONARY.filter(c => c.pattern.test(s)).map(c => c.en);
-        const badges = [...hitPatterns, ...hitCols];
-        return `
-          <div class="bg-white border border-slate-200 rounded-xl p-3 space-y-2">
-            <div class="flex items-center justify-between">
-              <span class="text-[11px] font-bold text-slate-500">第 ${idx + 1} 句</span>
-              <button onclick='fillFormWithSentence(${JSON.stringify(s)})' class="text-xs text-blue-600 font-semibold">+ 整句帶入表單</button>
-            </div>
-            <p class="text-xs text-slate-800 leading-relaxed">${escapeHTML(s)}</p>
-            ${badges.length > 0 ? `
-              <div class="flex flex-wrap gap-1 pt-1">
-                ${badges.map(b => `<span class="text-[10px] px-2 py-0.5 rounded bg-blue-50 text-blue-700 font-medium">✓ ${escapeHTML(b)}</span>`).join('')}
+      if (cleanSentences.length === 0) {
+        sentListEl.innerHTML = `<div class="bg-white border border-slate-200 rounded-xl p-3 text-xs text-slate-400">沒有偵測到完整英文句，建議重新框選純英文段落或手動輸入。</div>`;
+      } else {
+        sentListEl.innerHTML = cleanSentences.map((s, idx) => {
+          const hitPatterns = PATTERN_RULES.filter(r => r.regex.test(s)).map(r => r.title.split('（')[0]);
+          const hitCols = COLLOCATION_DICTIONARY.filter(c => c.pattern.test(s)).map(c => c.en);
+          const badges = [...hitPatterns, ...hitCols];
+          return `
+            <div class="bg-white border border-slate-200 rounded-xl p-3 space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] font-bold text-slate-500">完整句 #${idx + 1}</span>
+                <button onclick='fillFormWithSentence(${JSON.stringify(s)})' class="text-xs text-blue-600 font-semibold">+ 整句帶入表單</button>
               </div>
-            ` : ''}
-          </div>
-        `;
-      }).join('');
+              <p class="text-xs text-slate-800 leading-relaxed">${escapeHTML(s)}</p>
+              ${badges.length > 0 ? `
+                <div class="flex flex-wrap gap-1 pt-1">
+                  ${badges.map(b => `<span class="text-[10px] px-2 py-0.5 rounded bg-blue-50 text-blue-700 font-medium">✓ ${escapeHTML(b)}</span>`).join('')}
+                </div>
+              ` : ''}
+            </div>
+          `;
+        }).join('');
+      }
 
       document.getElementById('analysis-results-wrapper').scrollIntoView({ behavior: 'smooth', block: 'start' });
-      showToast(`分析完成！共找出 ${lastAnalyzedItems.length} 項實用寫作素材`);
+      showToast(`分析完成！共找出 ${lastAnalyzedItems.length} 項實用素材`);
     }
 
-    async function quickSaveAnalyzedItem(itemObj) {
-      const newItem = {
-        id: 'mat-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
-        type: itemObj.type || 'pattern',
-        topic: itemObj.topic || document.getElementById('item-topic').value || '通用論述',
-        en: itemObj.en,
-        zh: itemObj.zh,
-        notes: itemObj.notes || '',
-        example: itemObj.example || '',
-        book: document.getElementById('src-book').value.trim() || '題本分析',
-        page: document.getElementById('src-page').value.trim(),
-        status: 'new',
-        createdAt: Date.now()
-      };
-      appState.materials.unshift(newItem);
-      await saveMaterialToDB(newItem);
-      renderHome();
-      showToast(`✅ 已加入：「${newItem.en.slice(0, 22)}...」`);
-    }
+    // ==================== 手指框選裁切畫布 ====================
+    let cropImgObj = null;
+    let cropCanvas = null;
+    let cropCtx = null;
+    let cropRect = { x: 0, y: 0, w: 0, h: 0 };
+    let isDraggingCrop = false;
+    let dragStart = { x: 0, y: 0 };
 
-    async function saveAllAnalyzedItems() {
-      if (!lastAnalyzedItems || lastAnalyzedItems.length === 0) return;
-      for (const itemObj of lastAnalyzedItems) {
-        const newItem = {
-          id: 'mat-' + Date.now() + '-' + Math.floor(Math.random() * 10000),
-          type: itemObj.type || 'pattern',
-          topic: itemObj.topic || '通用論述',
-          en: itemObj.en,
-          zh: itemObj.zh,
-          notes: itemObj.notes || '',
-          example: itemObj.example || '',
-          book: document.getElementById('src-book').value.trim() || '題本分析',
-          page: document.getElementById('src-page').value.trim(),
-          status: 'new',
-          createdAt: Date.now()
+    function handleImageLoadForCrop(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      document.getElementById('pdf-controls-box').classList.add('hidden');
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+          cropImgObj = img;
+          openCropEditor();
         };
-        appState.materials.unshift(newItem);
-        await saveMaterialToDB(newItem);
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+      event.target.value = '';
+    }
+
+    function openCropEditor() {
+      const box = document.getElementById('crop-editor-box');
+      box.classList.remove('hidden');
+
+      cropCanvas = document.getElementById('crop-canvas');
+      cropCtx = cropCanvas.getContext('2d');
+
+      const containerW = Math.min(window.innerWidth - 56, 440);
+      const scale = containerW / cropImgObj.width;
+      cropCanvas.width = containerW;
+      cropCanvas.height = Math.round(cropImgObj.height * scale);
+
+      resetCropRect();
+      bindCropEvents();
+      box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    function resetCropRect() {
+      if (!cropCanvas) return;
+      cropRect = {
+        x: Math.round(cropCanvas.width * 0.05),
+        y: Math.round(cropCanvas.height * 0.1),
+        w: Math.round(cropCanvas.width * 0.9),
+        h: Math.round(cropCanvas.height * 0.75)
+      };
+      drawCropCanvas();
+    }
+
+    function cancelCropEditor() {
+      document.getElementById('crop-editor-box').classList.add('hidden');
+      cropImgObj = null;
+    }
+
+    function drawCropCanvas() {
+      if (!cropCanvas || !cropCtx || !cropImgObj) return;
+      cropCtx.clearRect(0, 0, cropCanvas.width, cropCanvas.height);
+      cropCtx.drawImage(cropImgObj, 0, 0, cropCanvas.width, cropCanvas.height);
+
+      // 遮罩非選取區
+      cropCtx.fillStyle = 'rgba(15, 23, 42, 0.55)';
+      cropCtx.fillRect(0, 0, cropCanvas.width, cropCanvas.height);
+
+      // 還原框選區明亮畫面
+      cropCtx.save();
+      cropCtx.beginPath();
+      cropCtx.rect(cropRect.x, cropRect.y, cropRect.w, cropRect.h);
+      cropCtx.clip();
+      cropCtx.drawImage(cropImgObj, 0, 0, cropCanvas.width, cropCanvas.height);
+      cropCtx.restore();
+
+      // 畫框線
+      cropCtx.strokeStyle = '#38BDF8';
+      cropCtx.lineWidth = 2.5;
+      cropCtx.strokeRect(cropRect.x, cropRect.y, cropRect.w, cropRect.h);
+    }
+
+    function getCanvasPos(e) {
+      const rect = cropCanvas.getBoundingClientRect();
+      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+      return {
+        x: Math.max(0, Math.min(cropCanvas.width, clientX - rect.left)),
+        y: Math.max(0, Math.min(cropCanvas.height, clientY - rect.top))
+      };
+    }
+
+    function bindCropEvents() {
+      cropCanvas.onpointerdown = (e) => {
+        isDraggingCrop = true;
+        const pos = getCanvasPos(e);
+        dragStart = pos;
+        cropRect = { x: pos.x, y: pos.y, w: 0, h: 0 };
+      };
+      cropCanvas.onpointermove = (e) => {
+        if (!isDraggingCrop) return;
+        const pos = getCanvasPos(e);
+        cropRect = {
+          x: Math.min(dragStart.x, pos.x),
+          y: Math.min(dragStart.y, pos.y),
+          w: Math.abs(pos.x - dragStart.x),
+          h: Math.abs(pos.y - dragStart.y)
+        };
+        drawCropCanvas();
+      };
+      cropCanvas.onpointerup = () => {
+        isDraggingCrop = false;
+        if (cropRect.w < 20 || cropRect.h < 20) {
+          resetCropRect();
+        }
+      };
+    }
+
+    async function confirmCropAndOCR() {
+      if (!cropImgObj || !cropCanvas) return;
+
+      const scaleX = cropImgObj.width / cropCanvas.width;
+      const scaleY = cropImgObj.height / cropCanvas.height;
+
+      const sx = Math.max(0, Math.round(cropRect.x * scaleX));
+      const sy = Math.max(0, Math.round(cropRect.y * scaleY));
+      const sw = Math.max(10, Math.round(cropRect.w * scaleX));
+      const sh = Math.max(10, Math.round(cropRect.h * scaleY));
+
+      const MAX_W = 1500;
+      let outW = sw;
+      let outH = sh;
+      if (outW > MAX_W) {
+        outH = Math.round((outH * MAX_W) / outW);
+        outW = MAX_W;
       }
-      renderHome();
-      showToast(`🎉 已將全部 ${lastAnalyzedItems.length} 項句型與搭配詞存入素材庫！`);
-    }
 
-    function loadItemToEditor(itemObj) {
-      document.getElementById('item-type').value = itemObj.type || 'pattern';
-      document.getElementById('item-topic').value = itemObj.topic || '通用論述';
-      document.getElementById('item-en').value = itemObj.en || '';
-      document.getElementById('item-zh').value = itemObj.zh || '';
-      document.getElementById('item-notes').value = itemObj.notes || '';
-      document.getElementById('item-example').value = itemObj.example || '';
-      document.getElementById('add-item-card').scrollIntoView({ behavior: 'smooth' });
-      showToast('已帶入下方表單，修改後按儲存即可');
-    }
+      const outCanvas = document.createElement('canvas');
+      outCanvas.width = outW;
+      outCanvas.height = outH;
+      const outCtx = outCanvas.getContext('2d');
+      outCtx.drawImage(cropImgObj, sx, sy, sw, sh, 0, 0, outW, outH);
 
-    function fillFormWithSentence(sentence) {
-      document.getElementById('item-type').value = 'pattern';
-      document.getElementById('item-en').value = sentence;
-      document.getElementById('item-example').value = sentence;
-      document.getElementById('add-item-card').scrollIntoView({ behavior: 'smooth' });
-      showToast('已帶入整句，請補充中文意思後儲存');
+      // 溫和降噪（不把淡色筆畫變成整片黑塊）
+      const imgData = outCtx.getImageData(0, 0, outW, outH);
+      const data = imgData.data;
+      const contrast = 1.15;
+      const intercept = 128 * (1 - contrast);
+      for (let i = 0; i < data.length; i += 4) {
+        const gray = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+        const adj = Math.min(255, Math.max(0, gray * contrast + intercept));
+        data[i] = data[i + 1] = data[i + 2] = adj;
+      }
+      outCtx.putImageData(imgData, 0, 0);
+
+      const croppedDataUrl = outCanvas.toDataURL('image/jpeg', 0.88);
+      document.getElementById('crop-editor-box').classList.add('hidden');
+
+      const previewImg = document.getElementById('ocr-preview-img');
+      previewImg.src = croppedDataUrl;
+      previewImg.classList.remove('hidden');
+      document.getElementById('toggle-preview-btn').textContent = '隱藏圖片';
+
+      updateOcrStatus('啟動 OCR 辨識框選區域...', 20, true);
+      await executeTesseractOCR(croppedDataUrl);
     }
 
     // ==================== IndexedDB 本機資料庫 ====================
@@ -847,7 +1105,7 @@
         topic: '科技與AI',
         en: 'With the rapid advancement of AI, it is imperative that students cultivate critical thinking.',
         zh: '隨著人工智慧的快速發展，學生培養批判性思考是當務之急。',
-        notes: 'it is imperative that + S + (should) + 原形動詞（學測高分假設語氣句型）',
+        notes: 'it is imperative that + S + (should) + 原形動詞',
         example: 'With the rapid advancement of technology, it is imperative that we strike a balance between convenience and privacy.',
         book: '學測高頻句型精選',
         page: 'P.14',
@@ -860,7 +1118,7 @@
         topic: '環境永續',
         en: 'pose a severe threat to / take concrete measures to',
         zh: '對……構成嚴重威脅 / 採取具體措施以……',
-        notes: '比 cause a problem to 更具學術正式感，適合用在問題解決型作文第一、二段',
+        notes: '比 cause a problem to 更具正式學術感',
         example: 'Plastic waste poses a severe threat to marine ecosystems, urging governments to take concrete measures.',
         book: '歷屆學測範文拆解',
         page: 'P.32',
@@ -873,7 +1131,7 @@
         topic: '通用論述',
         en: 'indispensable (adj.)',
         zh: '不可或缺的、極其重要的',
-        notes: '同義替換：essential, vital, crucial；常見搭配：play an indispensable role in...',
+        notes: '同義替換：essential, vital, crucial',
         example: 'Perseverance plays an indispensable role in overcoming setbacks on the path to success.',
         book: '核心字彙 7000',
         page: 'P.88',
@@ -995,7 +1253,7 @@
       });
     }
 
-    // ==================== OCR 與 PDF 處理 ====================
+    // ==================== OCR 與 PDF ====================
     function updateOcrStatus(text, pct, showPreview = false) {
       const box = document.getElementById('ocr-status-box');
       box.classList.remove('hidden');
@@ -1019,70 +1277,6 @@
       }
     }
 
-    function preprocessImageForOCR(fileOrBlob) {
-      return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = (e) => {
-          const img = new Image();
-          img.onload = () => {
-            const MAX_WIDTH = 1600;
-            let width = img.width;
-            let height = img.height;
-            if (width > MAX_WIDTH) {
-              height = Math.round((height * MAX_WIDTH) / width);
-              width = MAX_WIDTH;
-            }
-            const canvas = document.createElement('canvas');
-            canvas.width = width;
-            canvas.height = height;
-            const ctx = canvas.getContext('2d');
-            ctx.drawImage(img, 0, 0, width, height);
-
-            const imgData = ctx.getImageData(0, 0, width, height);
-            const data = imgData.data;
-            const contrast = 1.25;
-            const intercept = 128 * (1 - contrast);
-            for (let i = 0; i < data.length; i += 4) {
-              const gray = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
-              const adjusted = Math.min(255, Math.max(0, gray * contrast + intercept));
-              data[i] = data[i + 1] = data[i + 2] = adjusted;
-            }
-            ctx.putImageData(imgData, 0, 0);
-
-            resolve(canvas.toDataURL('image/jpeg', 0.88));
-          };
-          img.onerror = reject;
-          img.src = e.target.result;
-        };
-        reader.onerror = reject;
-        reader.readAsDataURL(fileOrBlob);
-      });
-    }
-
-    async function handleImageUpload(event) {
-      const file = event.target.files[0];
-      if (!file) return;
-
-      document.getElementById('pdf-controls-box').classList.add('hidden');
-      updateOcrStatus('正在最佳化圖片解析度與對比度...', 10, false);
-
-      try {
-        const processedDataUrl = await preprocessImageForOCR(file);
-        const previewImg = document.getElementById('ocr-preview-img');
-        previewImg.src = processedDataUrl;
-        previewImg.classList.remove('hidden');
-        document.getElementById('toggle-preview-btn').textContent = '隱藏圖片';
-        updateOcrStatus('啟動離線 OCR 辨識引擎...', 25, true);
-
-        await executeTesseractOCR(processedDataUrl);
-      } catch (err) {
-        console.error(err);
-        updateOcrStatus('❌ 圖片處理失敗，請重新拍攝或改用手動貼上', 0, false);
-      } finally {
-        event.target.value = '';
-      }
-    }
-
     async function executeTesseractOCR(imageSource) {
       if (!window.Tesseract) {
         updateOcrStatus('❌ OCR 引擎尚未載入完成，請確認網路連線後重試', 0, true);
@@ -1095,31 +1289,25 @@
             if (m.status === 'loading tesseract core' || m.status === 'loading language traineddata') {
               updateOcrStatus('正在下載英文辨識模型（完成後可離線使用）...', 30 + (m.progress || 0) * 30, true);
             } else if (m.status === 'recognizing text') {
-              updateOcrStatus('正在辨識英文段落...', 60 + (m.progress || 0) * 38, true);
+              updateOcrStatus('正在辨識框選區域...', 60 + (m.progress || 0) * 38, true);
             }
           }
         });
 
         const rawText = (result.data.text || '').trim();
-        updateOcrStatus('✅ 辨識完成！已自動合併斷行，請點擊下方按鈕分析句型', 100, true);
+        updateOcrStatus('✅ 辨識完成！已自動清洗雜訊並分析句型', 100, true);
 
         if (!rawText) {
-          showToast('未偵測到清晰英文文字，請靠近題本重新對焦拍攝');
+          showToast('未偵測到清晰英文文字，請重新框選或靠近拍攝');
           return;
         }
 
-        const cleaned = rawText
-          .replace(/-\s*\n\s*/g, '')
-          .replace(/([^\n])\n([^\n])/g, '$1 $2')
-          .replace(/[ \t]{2,}/g, ' ')
-          .trim();
-
         const textarea = document.getElementById('raw-english-text');
-        textarea.value = textarea.value ? `${textarea.value}\n\n${cleaned}` : cleaned;
+        textarea.value = textarea.value ? `${textarea.value}\n\n${rawText}` : rawText;
         analyzeEnglishPassage();
       } catch (err) {
         console.error(err);
-        updateOcrStatus('❌ OCR 辨識失敗，建議裁切單一段落後重試', 0, true);
+        updateOcrStatus('❌ OCR 辨識失敗，建議縮小框選範圍後重試', 0, true);
       }
     }
 
@@ -1136,6 +1324,7 @@
       }
 
       document.getElementById('ocr-status-box').classList.add('hidden');
+      document.getElementById('crop-editor-box').classList.add('hidden');
       const pdfBox = document.getElementById('pdf-controls-box');
       pdfBox.classList.remove('hidden');
       document.getElementById('pdf-info-label').textContent = `載入中：${file.name}`;
@@ -1153,7 +1342,7 @@
         await renderAndExtractPdfPage(currentPdfPageNum);
       } catch (err) {
         console.error(err);
-        document.getElementById('pdf-mode-hint').textContent = '❌ 無法讀取此 PDF（可能已加密或檔案損毀）';
+        document.getElementById('pdf-mode-hint').textContent = '❌ 無法讀取此 PDF';
       } finally {
         event.target.value = '';
       }
@@ -1180,18 +1369,18 @@
 
       if (extractedText.length > 25) {
         fallbackBtn.classList.add('hidden');
-        hintEl.textContent = '✅ 此頁為文字版 PDF，已直接擷取英文內容並自動分析。';
+        hintEl.textContent = '✅ 此頁為文字版 PDF，已直接擷取並自動分析。';
         document.getElementById('raw-english-text').value = extractedText;
         analyzeEnglishPassage();
       } else {
         fallbackBtn.classList.remove('hidden');
-        hintEl.textContent = '⚠️ 此頁不含內嵌文字（應為掃描版 PDF），請點擊下方按鈕進行 OCR 辨識：';
+        hintEl.textContent = '⚠️ 此頁為掃描版 PDF，請點擊下方按鈕啟動 OCR：';
       }
     }
 
     async function runOcrOnCurrentPdfPage() {
       if (!currentPdfDoc) return;
-      updateOcrStatus(`正在將 PDF 第 ${currentPdfPageNum} 頁轉為高畫質影像...`, 15, false);
+      updateOcrStatus(`正在將 PDF 第 ${currentPdfPageNum} 頁轉為影像...`, 15, false);
 
       try {
         const page = await currentPdfDoc.getPage(currentPdfPageNum);
@@ -1212,20 +1401,8 @@
         await executeTesseractOCR(dataUrl);
       } catch (err) {
         console.error(err);
-        updateOcrStatus('❌ PDF 頁面轉圖失敗，請改用截圖拍照方式', 0, false);
+        updateOcrStatus('❌ PDF 頁面轉圖失敗', 0, false);
       }
-    }
-
-    function cleanOcrLineBreaks() {
-      const textarea = document.getElementById('raw-english-text');
-      if (!textarea.value.trim()) return;
-      const cleaned = textarea.value
-        .replace(/-\s*\n\s*/g, '')
-        .replace(/([^\n])\n([^\n])/g, '$1 $2')
-        .replace(/[ \t]{2,}/g, ' ')
-        .trim();
-      textarea.value = cleaned;
-      showToast('已自動合併多餘斷行');
     }
 
     function clearInputText() {
@@ -1233,7 +1410,68 @@
       document.getElementById('analysis-results-wrapper').classList.add('hidden');
     }
 
-    // ==================== 導航、素材庫與練習區 ====================
+    async function quickSaveAnalyzedItem(itemObj) {
+      const newItem = {
+        id: 'mat-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
+        type: itemObj.type || 'pattern',
+        topic: itemObj.topic || document.getElementById('item-topic').value || '通用論述',
+        en: itemObj.en,
+        zh: itemObj.zh,
+        notes: itemObj.notes || '',
+        example: itemObj.example || '',
+        book: document.getElementById('src-book').value.trim() || '題本分析',
+        page: document.getElementById('src-page').value.trim(),
+        status: 'new',
+        createdAt: Date.now()
+      };
+      appState.materials.unshift(newItem);
+      await saveMaterialToDB(newItem);
+      renderHome();
+      showToast(`✅ 已加入：「${newItem.en.slice(0, 22)}...」`);
+    }
+
+    async function saveAllAnalyzedItems() {
+      if (!lastAnalyzedItems || lastAnalyzedItems.length === 0) return;
+      for (const itemObj of lastAnalyzedItems) {
+        const newItem = {
+          id: 'mat-' + Date.now() + '-' + Math.floor(Math.random() * 10000),
+          type: itemObj.type || 'pattern',
+          topic: itemObj.topic || '通用論述',
+          en: itemObj.en,
+          zh: itemObj.zh,
+          notes: itemObj.notes || '',
+          example: itemObj.example || '',
+          book: document.getElementById('src-book').value.trim() || '題本分析',
+          page: document.getElementById('src-page').value.trim(),
+          status: 'new',
+          createdAt: Date.now()
+        };
+        appState.materials.unshift(newItem);
+        await saveMaterialToDB(newItem);
+      }
+      renderHome();
+      showToast(`🎉 已將全部 ${lastAnalyzedItems.length} 項素材存入素材庫！`);
+    }
+
+    function loadItemToEditor(itemObj) {
+      document.getElementById('item-type').value = itemObj.type || 'pattern';
+      document.getElementById('item-topic').value = itemObj.topic || '通用論述';
+      document.getElementById('item-en').value = itemObj.en || '';
+      document.getElementById('item-zh').value = itemObj.zh || '';
+      document.getElementById('item-notes').value = itemObj.notes || '';
+      document.getElementById('item-example').value = itemObj.example || '';
+      document.getElementById('add-item-card').scrollIntoView({ behavior: 'smooth' });
+      showToast('已帶入下方表單，修改後按儲存即可');
+    }
+
+    function fillFormWithSentence(sentence) {
+      document.getElementById('item-type').value = 'pattern';
+      document.getElementById('item-en').value = sentence;
+      document.getElementById('item-example').value = sentence;
+      document.getElementById('add-item-card').scrollIntoView({ behavior: 'smooth' });
+      showToast('已帶入整句，請補充中文意思後儲存');
+    }
+
     function switchTab(tabId) {
       document.querySelectorAll('.tab-panel').forEach(el => el.classList.add('hidden'));
       document.getElementById(`tab-${tabId}`).classList.remove('hidden');
@@ -1278,7 +1516,7 @@
       const reviewList = document.getElementById('home-review-list');
       const toReview = appState.materials.filter(m => m.status !== 'mastered').slice(0, 3);
       if (toReview.length === 0) {
-        reviewList.innerHTML = `<p class="text-xs text-slate-400 py-2">太棒了！目前所有素材皆已標記為掌握，快去掃描新題本吧。</p>`;
+        reviewList.innerHTML = `<p class="text-xs text-slate-400 py-2">太棒了！目前所有素材皆已標記為掌握，快去框選掃描新題本吧。</p>`;
       } else {
         reviewList.innerHTML = toReview.map(item => `
           <div class="p-3 rounded-xl bg-slate-50 border border-slate-100 flex items-start justify-between gap-2">
